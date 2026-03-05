@@ -1,0 +1,575 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"/>
+<title>GudangKu</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  :root {
+    --bg:       #070c14;
+    --card:     #0d1521;
+    --elevated: #162030;
+    --border:   #1d2d45;
+    --accent:   #f59e0b;
+    --green:    #10b981;
+    --red:      #ef4444;
+    --blue:     #3b82f6;
+    --orange:   #f97316;
+    --purple:   #a855f7;
+    --text:     #f1f5f9;
+    --dim:      #64748b;
+    --muted:    #334155;
+    --nav-h:    64px;
+  }
+  * { box-sizing:border-box; margin:0; padding:0; -webkit-tap-highlight-color:transparent; }
+  html,body { background:var(--bg); color:var(--text); font-family:'Nunito','Segoe UI',sans-serif; min-height:100vh; overscroll-behavior:none; }
+  body { padding-bottom:calc(var(--nav-h) + 12px); }
+
+  /* NAV */
+  #nav { position:fixed; bottom:0; left:0; right:0; height:var(--nav-h); background:var(--card); border-top:1px solid var(--border); display:flex; z-index:100; }
+  .nav-btn { flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; border:none; background:none; color:var(--dim); cursor:pointer; font-family:inherit; position:relative; transition:color .15s; padding:0; }
+  .nav-btn.active { color:var(--accent); }
+  .nav-btn.active::before { content:''; position:absolute; top:0; left:20%; right:20%; height:2px; background:var(--accent); border-radius:0 0 3px 3px; }
+  .nav-btn .icon { font-size:22px; }
+  .nav-btn .label { font-size:9px; font-weight:800; text-transform:uppercase; letter-spacing:.07em; }
+
+  /* PAGES */
+  .page { display:none; padding:16px; padding-top:20px; }
+  .page.active { display:block; }
+
+  /* CARD */
+  .card { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:16px; margin-bottom:12px; }
+  .card.gold-border { border-color:rgba(245,158,11,.4); }
+
+  /* TYPOGRAPHY */
+  .page-title { font-size:28px; font-weight:900; letter-spacing:-1px; margin-bottom:4px; }
+  .page-sub { font-size:13px; color:var(--dim); margin-bottom:16px; }
+  .section-label { font-size:11px; font-weight:700; color:var(--dim); text-transform:uppercase; letter-spacing:.07em; margin-bottom:10px; }
+
+  /* GRID */
+  .stat-grid { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:12px; }
+  .stat-box { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:14px 10px; text-align:center; }
+  .stat-icon { font-size:22px; }
+  .stat-val { font-size:28px; font-weight:900; line-height:1.1; font-variant-numeric:tabular-nums; }
+  .stat-lbl { font-size:10px; color:var(--dim); margin-top:4px; text-transform:uppercase; letter-spacing:.06em; }
+
+  /* STOCK LIST */
+  .stock-row { display:flex; justify-content:space-between; align-items:center; padding:10px 0; border-bottom:1px solid var(--border); }
+  .stock-row:last-child { border-bottom:none; }
+  .stock-name { font-size:14px; font-weight:700; }
+  .stock-sub { font-size:11px; color:var(--dim); }
+  .stock-val { font-size:22px; font-weight:900; font-variant-numeric:tabular-nums; }
+
+  /* TX ROW */
+  .tx-row { display:flex; justify-content:space-between; align-items:center; padding:10px 0; border-bottom:1px solid var(--border); }
+  .tx-row:last-child { border-bottom:none; }
+  .tx-name { font-size:14px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:200px; }
+  .tx-sub { font-size:11px; color:var(--dim); }
+  .tx-qty { font-size:18px; font-weight:900; font-variant-numeric:tabular-nums; margin-top:3px; }
+
+  /* BADGE */
+  .badge { display:inline-block; padding:2px 9px; border-radius:20px; font-size:11px; font-weight:700; white-space:nowrap; }
+
+  /* FORM */
+  .field { margin-bottom:13px; }
+  .field-label { font-size:11px; font-weight:700; color:var(--dim); text-transform:uppercase; letter-spacing:.07em; margin-bottom:6px; }
+  input[type=text], input[type=number], input[type=date], select, textarea {
+    width:100%; background:var(--elevated); border:1px solid var(--border); color:var(--text);
+    padding:11px 13px; border-radius:9px; font-size:14px; font-family:inherit; outline:none;
+    -webkit-appearance:none; appearance:none;
+  }
+  select { background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E"); background-repeat:no-repeat; background-position:right 12px center; padding-right:36px; }
+  input[type=number]::-webkit-inner-spin-button { -webkit-appearance:none; }
+  input::placeholder, select option[value=""] { color:var(--dim); }
+
+  /* TYPE BUTTONS */
+  .type-grid { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:14px; }
+  .type-btn { padding:11px 8px; border-radius:9px; border:2px solid var(--border); background:var(--elevated); color:var(--dim); font-weight:700; font-size:13px; cursor:pointer; font-family:inherit; transition:all .15s; }
+  .type-btn.active { border-color:var(--active-c); background:rgba(var(--active-rgb),.15); color:var(--active-c); }
+
+  /* BTN */
+  .btn { display:flex; align-items:center; justify-content:center; gap:8px; width:100%; padding:13px; border-radius:9px; border:none; font-size:14px; font-weight:800; cursor:pointer; font-family:inherit; margin-top:4px; transition:opacity .15s; }
+  .btn:active { opacity:.8; }
+  .btn-accent { background:var(--accent); color:#000; }
+  .btn-green  { background:var(--green);  color:#fff; }
+  .btn-muted  { background:var(--muted);  color:var(--text); }
+  .btn-sm { width:auto; padding:9px 20px; font-size:13px; margin-top:12px; }
+
+  /* REPORT CARDS */
+  .report-card { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:14px; margin-bottom:10px; }
+  .report-header { display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:12px; }
+  .report-name { font-size:16px; font-weight:800; }
+  .report-sub { font-size:12px; color:var(--dim); }
+  .report-saldo-lbl { font-size:10px; color:var(--dim); margin-bottom:2px; text-transform:uppercase; letter-spacing:.06em; text-align:right; }
+  .report-saldo { font-size:28px; font-weight:900; line-height:1; font-variant-numeric:tabular-nums; text-align:right; }
+  .metric-grid { display:grid; grid-template-columns:repeat(5,1fr); gap:6px; }
+  .metric-box { background:var(--elevated); border-radius:8px; padding:8px 4px; text-align:center; }
+  .metric-val { font-size:18px; font-weight:900; font-variant-numeric:tabular-nums; }
+  .metric-lbl { font-size:9px; color:var(--dim); text-transform:uppercase; letter-spacing:.04em; margin-top:3px; line-height:1.3; }
+  .total-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-top:12px; }
+  .total-box { background:var(--elevated); border-radius:9px; padding:12px 8px; text-align:center; }
+  .total-val { font-size:22px; font-weight:900; font-variant-numeric:tabular-nums; }
+  .total-lbl { font-size:10px; color:var(--dim); text-transform:uppercase; letter-spacing:.05em; margin-top:4px; }
+
+  /* TOAST */
+  #toast { position:fixed; top:16px; left:50%; transform:translateX(-50%); padding:10px 22px; border-radius:30px; font-size:13px; font-weight:700; z-index:999; white-space:nowrap; pointer-events:none; display:none; }
+
+  /* PROD CARD */
+  .prod-card { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:16px; margin-bottom:10px; }
+  .prod-header { display:flex; justify-content:space-between; align-items:flex-start; }
+  .prod-title { font-size:16px; font-weight:800; margin-bottom:3px; }
+  .prod-sub { font-size:12px; color:var(--dim); margin-bottom:8px; }
+  .prod-tags { display:flex; gap:8px; flex-wrap:wrap; }
+  .prod-saldo { text-align:right; }
+  .prod-saldo-val { font-size:32px; font-weight:900; line-height:1; font-variant-numeric:tabular-nums; }
+  .prod-saldo-lbl { font-size:10px; color:var(--dim); margin-top:4px; }
+
+  .add-form { background:var(--card); border:1px solid rgba(245,158,11,.5); border-radius:12px; padding:16px; margin-bottom:14px; }
+  .add-form-title { font-size:14px; font-weight:800; color:var(--accent); margin-bottom:14px; }
+  .two-col { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+
+  .warn { font-size:10px; color:var(--red); font-weight:800; margin-top:4px; }
+  .empty-state { text-align:center; padding:28px 16px; }
+  .empty-state .emoji { font-size:36px; margin-bottom:8px; }
+  .empty-state .msg { font-size:13px; color:var(--dim); }
+
+  .date-filter { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:10px; }
+
+  ::-webkit-scrollbar { width:3px; }
+  ::-webkit-scrollbar-thumb { background:var(--border); border-radius:4px; }
+</style>
+</head>
+<body>
+
+<!-- ── HOME ─────────────────────────────────────────────────────── -->
+<div id="pg-home" class="page active">
+  <div style="padding-top:4px;margin-bottom:16px">
+    <div style="font-size:11px;color:var(--dim);letter-spacing:.08em" id="home-date"></div>
+    <div style="font-size:34px;font-weight:900;color:var(--accent);letter-spacing:-2px;line-height:1">GUDANG<span style="color:var(--text)">KU</span></div>
+    <div style="font-size:13px;color:var(--dim);margin-top:4px">Sistem laporan stok gudang</div>
+  </div>
+  <div class="stat-grid" id="home-stats"></div>
+  <div class="card">
+    <div class="section-label">Saldo Stok Saat Ini</div>
+    <div id="home-stocks">
+      <div class="empty-state"><div class="emoji">⏳</div><div class="msg">Memuat...</div></div>
+    </div>
+  </div>
+  <div class="card" id="home-today-card">
+    <div class="section-label">Transaksi Hari Ini</div>
+    <div id="home-today"></div>
+  </div>
+</div>
+
+<!-- ── INPUT ─────────────────────────────────────────────────────── -->
+<div id="pg-input" class="page">
+  <div class="page-title">Input Transaksi</div>
+  <div class="page-sub">Catat pergerakan stok gudang</div>
+  <div class="card">
+    <div class="field">
+      <div class="field-label">Pilih Produk</div>
+      <select id="inp-product"><option value="">— Pilih produk —</option></select>
+    </div>
+    <div class="field">
+      <div class="field-label">Tanggal</div>
+      <input type="date" id="inp-date"/>
+    </div>
+    <div class="field-label" style="margin-bottom:8px">Jenis Transaksi</div>
+    <div class="type-grid">
+      <button class="type-btn active" data-type="masuk"        style="--active-c:#10b981;--active-rgb:16,185,129">📥 Masuk</button>
+      <button class="type-btn"        data-type="keluar"       style="--active-c:#ef4444;--active-rgb:239,68,68">📤 Keluar</button>
+      <button class="type-btn"        data-type="retur_bagus"  style="--active-c:#3b82f6;--active-rgb:59,130,246">🔄 Retur Bagus</button>
+      <button class="type-btn"        data-type="retur_reject" style="--active-c:#f97316;--active-rgb:249,115,22">⚠️ Retur Reject</button>
+    </div>
+    <div class="field">
+      <div class="field-label">Jumlah</div>
+      <input type="number" id="inp-qty" placeholder="0" min="1"/>
+    </div>
+    <div class="field">
+      <div class="field-label">Keterangan <span style="color:var(--dim);font-weight:400">(opsional)</span></div>
+      <input type="text" id="inp-ket" placeholder="Mis: restock dari Supplier A"/>
+    </div>
+    <button class="btn btn-accent" onclick="submitTx()">💾 Simpan Transaksi</button>
+  </div>
+
+  <div class="section-label" style="margin-top:4px">Riwayat Terbaru</div>
+  <div id="tx-history">
+    <div class="empty-state"><div class="emoji">⏳</div><div class="msg">Memuat...</div></div>
+  </div>
+</div>
+
+<!-- ── LAPORAN ─────────────────────────────────────────────────────── -->
+<div id="pg-laporan" class="page">
+  <div class="page-title">Laporan Stok</div>
+  <div class="page-sub">Rekap pergerakan barang per periode</div>
+  <div class="card">
+    <div class="date-filter">
+      <div class="field">
+        <div class="field-label">Dari</div>
+        <input type="date" id="rep-start"/>
+      </div>
+      <div class="field">
+        <div class="field-label">Sampai</div>
+        <input type="date" id="rep-end"/>
+      </div>
+    </div>
+    <button class="btn btn-green" onclick="loadReport()">🔄 Tampilkan Laporan</button>
+    <button class="btn btn-accent" onclick="downloadExcel()" style="margin-top:8px">📥 Download Excel (.xlsx)</button>
+  </div>
+  <div id="report-body">
+    <div class="empty-state"><div class="emoji">📊</div><div class="msg">Pilih periode dan klik Tampilkan</div></div>
+  </div>
+</div>
+
+<!-- ── PRODUK ─────────────────────────────────────────────────────── -->
+<div id="pg-produk" class="page">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px">
+    <div>
+      <div class="page-title">Produk</div>
+      <div class="page-sub" id="prod-count">memuat...</div>
+    </div>
+    <button class="btn btn-accent btn-sm" id="toggle-add-btn" onclick="toggleAddForm()" style="margin-top:0">+ Tambah</button>
+  </div>
+
+  <div id="add-form" style="display:none">
+    <div class="add-form">
+      <div class="add-form-title">➕ Produk Baru</div>
+      <div class="field"><div class="field-label">Nama Produk *</div><input type="text" id="pf-nama" placeholder="Mis: Beras Premium"/></div>
+      <div class="two-col">
+        <div class="field"><div class="field-label">Jenis</div><input type="text" id="pf-jenis" placeholder="Sembako"/></div>
+        <div class="field"><div class="field-label">Varian/Satuan</div><input type="text" id="pf-varian" placeholder="5kg / pcs"/></div>
+      </div>
+      <div class="field"><div class="field-label">Stok Awal</div><input type="number" id="pf-stok" placeholder="0" min="0"/></div>
+      <button class="btn btn-accent" onclick="addProduct()">💾 Simpan Produk</button>
+    </div>
+  </div>
+
+  <div id="prod-list">
+    <div class="empty-state"><div class="emoji">⏳</div><div class="msg">Memuat...</div></div>
+  </div>
+</div>
+
+<!-- ── NAV ─────────────────────────────────────────────────────────── -->
+<nav id="nav">
+  <button class="nav-btn active" data-page="home"    onclick="goto('home')">    <span class="icon">🏠</span><span class="label">Home</span>   </button>
+  <button class="nav-btn"        data-page="input"   onclick="goto('input')">   <span class="icon">✏️</span><span class="label">Input</span>  </button>
+  <button class="nav-btn"        data-page="laporan" onclick="goto('laporan')"> <span class="icon">📊</span><span class="label">Laporan</span></button>
+  <button class="nav-btn"        data-page="produk"  onclick="goto('produk')">  <span class="icon">📦</span><span class="label">Produk</span> </button>
+</nav>
+
+<div id="toast"></div>
+
+<script>
+// ── Telegram WebApp init ─────────────────────────────────────────────
+const tg = window.Telegram?.WebApp;
+if (tg) { tg.ready(); tg.expand(); }
+
+// ── State ─────────────────────────────────────────────────────────────
+let products = [];
+let transactions = [];
+let currentPage = 'home';
+let selectedType = 'masuk';
+
+// ── Utils ─────────────────────────────────────────────────────────────
+const $ = id => document.getElementById(id);
+
+function toast(msg, ok=true) {
+  const el = $('toast');
+  el.textContent = msg;
+  el.style.background = ok ? '#10b981' : '#ef4444';
+  el.style.color = '#fff';
+  el.style.boxShadow = `0 6px 28px ${ok?'#10b98155':'#ef444455'}`;
+  el.style.display = 'block';
+  setTimeout(() => el.style.display='none', 2500);
+}
+
+function fmt(d) { return new Date(d+'T12:00:00').toLocaleDateString('id-ID',{day:'numeric',month:'short',year:'numeric'}); }
+function today() { return new Date().toISOString().slice(0,10); }
+function monthStart() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-01`;
+}
+
+function badge(text, color) {
+  return `<span class="badge" style="background:${color}28;color:${color}">${text}</span>`;
+}
+
+function txMeta(t) {
+  if (t.masuk > 0)        return ['📥 Masuk',       '#10b981', t.masuk];
+  if (t.keluar > 0)       return ['📤 Keluar',       '#ef4444', t.keluar];
+  if (t.retur_bagus > 0)  return ['🔄 Retur ✓',     '#3b82f6', t.retur_bagus];
+  return                         ['⚠️ Retur ✗',     '#f97316', t.retur_reject];
+}
+
+function stock(pid) {
+  const p = products.find(x => x.id === pid);
+  if (!p) return 0;
+  return p.current_stock ?? p.stok_awal;
+}
+
+// ── API ──────────────────────────────────────────────────────────────
+async function api(path, opts={}) {
+  const res = await fetch(path, { headers:{'Content-Type':'application/json'}, ...opts });
+  if (!res.ok) throw new Error(await res.text());
+  return res.json();
+}
+
+async function loadAll() {
+  try {
+    [products, transactions] = await Promise.all([
+      api('/api/products'),
+      api('/api/transactions?limit=100'),
+    ]);
+    renderAll();
+  } catch(e) {
+    toast('Gagal memuat data: '+e.message, false);
+  }
+}
+
+// ── Nav ──────────────────────────────────────────────────────────────
+function goto(page) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+  $('pg-'+page).classList.add('active');
+  document.querySelector(`[data-page="${page}"]`).classList.add('active');
+  currentPage = page;
+  if (page === 'laporan') { $('rep-start').value = monthStart(); $('rep-end').value = today(); }
+}
+
+// ── Render Home ──────────────────────────────────────────────────────
+function renderHome() {
+  $('home-date').textContent = '📅 ' + new Date().toLocaleDateString('id-ID',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+  const todayStr = today();
+  const todayTx = transactions.filter(t => t.tanggal === todayStr);
+  const stats = [
+    {l:'Total Produk',   v:products.length,                                         c:'#a855f7', i:'📦'},
+    {l:'Total Transaksi',v:transactions.length,                                      c:'#3b82f6', i:'📋'},
+    {l:'Masuk Hari Ini', v:todayTx.reduce((s,t)=>s+t.masuk,0),                      c:'#10b981', i:'📥'},
+    {l:'Keluar Hari Ini',v:todayTx.reduce((s,t)=>s+t.keluar,0),                     c:'#ef4444', i:'📤'},
+  ];
+  $('home-stats').innerHTML = stats.map(s=>`
+    <div class="stat-box">
+      <div class="stat-icon">${s.i}</div>
+      <div class="stat-val" style="color:${s.c}">${s.v}</div>
+      <div class="stat-lbl">${s.l}</div>
+    </div>`).join('');
+
+  if (!products.length) {
+    $('home-stocks').innerHTML = `<div class="empty-state"><div class="emoji">📭</div><div class="msg">Belum ada produk</div></div>`;
+  } else {
+    $('home-stocks').innerHTML = products.map(p => {
+      const s = p.current_stock ?? p.stok_awal;
+      const warn = s < 20 ? '<span class="warn">⚠ Rendah</span>' : '';
+      return `<div class="stock-row">
+        <div><div class="stock-name">${p.nama}</div><div class="stock-sub">${p.jenis||''} · ${p.varian||''}</div>${warn}</div>
+        <div class="stock-val" style="color:${s<20?'#ef4444':'#10b981'}">${s}</div>
+      </div>`;
+    }).join('');
+  }
+
+  if (!todayTx.length) {
+    $('home-today-card').style.display='none';
+  } else {
+    $('home-today-card').style.display='block';
+    $('home-today').innerHTML = todayTx.map(t => {
+      const p = products.find(x=>x.id===t.product_id);
+      const [lbl,col,val] = txMeta(t);
+      return `<div class="tx-row">
+        <div><div class="tx-name">${p?.nama||'?'}</div><div class="tx-sub">${t.keterangan||'—'}</div></div>
+        <div style="text-align:right">${badge(lbl,col)}<div class="tx-qty" style="color:${col}">${val}</div></div>
+      </div>`;
+    }).join('');
+  }
+}
+
+// ── Render Input ─────────────────────────────────────────────────────
+function renderInputPage() {
+  const sel = $('inp-product');
+  const cur = sel.value;
+  sel.innerHTML = '<option value="">— Pilih produk —</option>' +
+    products.map(p=>`<option value="${p.id}">${p.nama} · ${p.varian}</option>`).join('');
+  if (cur) sel.value = cur;
+
+  $('inp-date').value = today();
+
+  const recent = [...transactions].slice(0,15);
+  if (!recent.length) {
+    $('tx-history').innerHTML = `<div class="empty-state"><div class="emoji">📭</div><div class="msg">Belum ada transaksi</div></div>`;
+  } else {
+    $('tx-history').innerHTML = recent.map(t => {
+      const p = products.find(x=>x.id===t.product_id);
+      const [lbl,col,val] = txMeta(t);
+      return `<div class="tx-row">
+        <div style="flex:1;min-width:0">
+          <div class="tx-name">${p?.nama||'?'} <span style="color:var(--dim);font-weight:400">· ${p?.varian||''}</span></div>
+          <div class="tx-sub">${t.tanggal} · ${t.keterangan||'—'}</div>
+        </div>
+        <div style="text-align:right;margin-left:12px;flex-shrink:0">
+          ${badge(lbl,col)}
+          <div class="tx-qty" style="color:${col}">${val}</div>
+        </div>
+      </div>`;
+    }).join('');
+  }
+}
+
+// ── Render Products ───────────────────────────────────────────────────
+function renderProducts() {
+  $('prod-count').textContent = `${products.length} item terdaftar`;
+  if (!products.length) {
+    $('prod-list').innerHTML = `<div class="empty-state"><div class="emoji">📦</div><div class="msg">Belum ada produk. Tambah sekarang!</div></div>`;
+    return;
+  }
+  $('prod-list').innerHTML = products.map(p => {
+    const s = p.current_stock ?? p.stok_awal;
+    const txc = transactions.filter(t=>t.product_id===p.id).length;
+    return `<div class="prod-card">
+      <div class="prod-header">
+        <div style="flex:1">
+          <div class="prod-title">${p.nama}</div>
+          <div class="prod-sub">${p.jenis||''} · ${p.varian||''}</div>
+          <div class="prod-tags">
+            ${badge('Awal: '+p.stok_awal,'#64748b')}
+            ${badge(txc+' transaksi','#3b82f6')}
+          </div>
+        </div>
+        <div class="prod-saldo">
+          <div class="prod-saldo-val" style="color:${s<20?'#ef4444':'#10b981'}">${s}</div>
+          <div class="prod-saldo-lbl">saldo saat ini</div>
+          ${s<20?'<div class="warn">⚠ STOK RENDAH</div>':''}
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function renderAll() {
+  renderHome();
+  renderInputPage();
+  renderProducts();
+}
+
+// ── Type selector ─────────────────────────────────────────────────────
+document.querySelectorAll('.type-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.type-btn').forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active');
+    selectedType = btn.dataset.type;
+  });
+});
+
+// ── Submit transaction ─────────────────────────────────────────────────
+async function submitTx() {
+  const product_id = +$('inp-product').value;
+  const tanggal    = $('inp-date').value;
+  const qty        = +$('inp-qty').value;
+  const keterangan = $('inp-ket').value.trim();
+
+  if (!product_id)    return toast('Pilih produk dulu!', false);
+  if (!qty || qty<=0) return toast('Jumlah harus lebih dari 0!', false);
+  if (!tanggal)       return toast('Isi tanggal!', false);
+
+  try {
+    const res = await api('/api/transactions', {
+      method:'POST',
+      body: JSON.stringify({product_id, tanggal, type:selectedType, qty, keterangan})
+    });
+    toast(`✓ Tersimpan! Saldo baru: ${res.new_stock}`);
+    $('inp-qty').value = '';
+    $('inp-ket').value = '';
+    await loadAll();
+  } catch(e) {
+    toast('Gagal menyimpan: '+e.message, false);
+  }
+}
+
+// ── Add product ────────────────────────────────────────────────────────
+let addFormOpen = false;
+function toggleAddForm() {
+  addFormOpen = !addFormOpen;
+  $('add-form').style.display = addFormOpen ? 'block' : 'none';
+  $('toggle-add-btn').textContent = addFormOpen ? '✕ Batal' : '+ Tambah';
+  $('toggle-add-btn').className = addFormOpen ? 'btn btn-muted btn-sm' : 'btn btn-accent btn-sm';
+  $('toggle-add-btn').style.marginTop = '0';
+}
+
+async function addProduct() {
+  const nama     = $('pf-nama').value.trim();
+  const jenis    = $('pf-jenis').value.trim();
+  const varian   = $('pf-varian').value.trim();
+  const stok_awal= +($('pf-stok').value||0);
+
+  if (!nama) return toast('Nama produk wajib diisi!', false);
+
+  try {
+    await api('/api/products', {method:'POST', body:JSON.stringify({nama,jenis,varian,stok_awal})});
+    toast('✓ Produk berhasil ditambahkan!');
+    $('pf-nama').value=$('pf-jenis').value=$('pf-varian').value=$('pf-stok').value='';
+    toggleAddForm();
+    await loadAll();
+  } catch(e) {
+    toast('Gagal: '+e.message, false);
+  }
+}
+
+// ── Report ────────────────────────────────────────────────────────────
+async function loadReport() {
+  const start = $('rep-start').value;
+  const end   = $('rep-end').value;
+  if (!start||!end) return toast('Isi periode dulu!', false);
+
+  try {
+    const data = await api(`/api/report?start=${start}&end=${end}`);
+    if (!data.length) {
+      $('report-body').innerHTML=`<div class="empty-state"><div class="emoji">📭</div><div class="msg">Tidak ada data pada periode ini</div></div>`;
+      return;
+    }
+    const cards = data.map(r=>`
+      <div class="report-card">
+        <div class="report-header">
+          <div><div class="report-name">${r.nama}</div><div class="report-sub">${r.jenis||''} · ${r.varian||''}</div></div>
+          <div><div class="report-saldo-lbl">Saldo Akhir</div><div class="report-saldo" style="color:${r.saldo_akhir<20?'#ef4444':'#10b981'}">${r.saldo_akhir}</div></div>
+        </div>
+        <div class="metric-grid">
+          ${[['Stok\nAwal',r.stok_awal,'#64748b'],['Masuk',r.masuk,'#10b981'],['Keluar',r.keluar,'#ef4444'],['Retur\nBagus',r.retur_bagus,'#3b82f6'],['Retur\nReject',r.retur_reject,'#f97316']].map(([l,v,c])=>`
+          <div class="metric-box">
+            <div class="metric-val" style="color:${v>0?c:'var(--muted)'}">${v}</div>
+            <div class="metric-lbl" style="white-space:pre-line">${l}</div>
+          </div>`).join('')}
+        </div>
+      </div>`).join('');
+
+    const totals = data.reduce((a,r)=>({
+      stok_awal:a.stok_awal+r.stok_awal, masuk:a.masuk+r.masuk, keluar:a.keluar+r.keluar,
+      retur_bagus:a.retur_bagus+r.retur_bagus, retur_reject:a.retur_reject+r.retur_reject, saldo_akhir:a.saldo_akhir+r.saldo_akhir
+    }), {stok_awal:0,masuk:0,keluar:0,retur_bagus:0,retur_reject:0,saldo_akhir:0});
+
+    const totCard = `
+      <div class="card gold-border">
+        <div class="section-label" style="color:var(--accent)">🏁 Total Keseluruhan</div>
+        <div class="total-grid">
+          ${[['Stok Awal',totals.stok_awal,'#64748b'],['Total Masuk',totals.masuk,'#10b981'],['Total Keluar',totals.keluar,'#ef4444'],
+             ['Retur Bagus',totals.retur_bagus,'#3b82f6'],['Retur Reject',totals.retur_reject,'#f97316'],['Saldo Akhir',totals.saldo_akhir,'#f59e0b']].map(([l,v,c])=>`
+          <div class="total-box"><div class="total-val" style="color:${c}">${v}</div><div class="total-lbl">${l}</div></div>`).join('')}
+        </div>
+      </div>`;
+
+    $('report-body').innerHTML = cards + totCard;
+  } catch(e) {
+    toast('Gagal memuat laporan: '+e.message, false);
+  }
+}
+
+function downloadExcel() {
+  const start = $('rep-start').value || monthStart();
+  const end   = $('rep-end').value   || today();
+  window.location.href = `/api/report/excel?start=${start}&end=${end}`;
+  toast('✓ Mengunduh file Excel...');
+}
+
+// ── Init ──────────────────────────────────────────────────────────────
+loadAll();
+</script>
+</body>
+</html>
